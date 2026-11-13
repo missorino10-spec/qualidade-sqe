@@ -1,19 +1,14 @@
 // Catalogo e motor de nota da AUDITORIA DE FORNECEDORES.
 //
-// Transcrito da planilha "Checklist Auditoria": a aba "Checklist (2)" traz os
-// textos das 46 perguntas, a aba "Pontuacao" traz os pesos e a aba "Resumo"
-// traz a media por bloco e a regua de classificacao.
+// Os textos das 46 perguntas vieram da planilha "Checklist Auditoria". Os
+// pesos seguem a revisao da Qualidade: os 12 blocos somam exatamente 100%.
+// O peso nominal de uma pergunta e o peso do bloco dividido pelo numero de
+// perguntas; use essa divisao exata na conta e arredonde apenas na exibicao.
 //
-// Duas correcoes de aritmetica em relacao a planilha, fechadas com a Qualidade:
-//
-//   1. Os pesos dos 12 blocos somam 110% na planilha (que mesmo assim imprime
-//      "TOTAL 1"). Aqui a nota e normalizada pela soma dos pesos dos blocos
-//      efetivamente avaliados, entao "tudo Sim" da exatamente 100,0 e um bloco
-//      inteiro em N/A sai da conta e rebalanceia o restante sozinho.
-//
-//   2. Na planilha a formula da coluna "Pontuacao" so existe na primeira linha,
-//      entao o AVERAGEIF do Resumo media apenas as linhas Sim/Parcial e descarta
-//      silenciosamente todo "Nao". Aqui "Nao" vale zero e entra na media.
+// Um bloco inteiro em N/A sai da conta e o restante e reequilibrado. "Nao"
+// vale zero e entra na media. Os codigos 4.12 (Indicadores) e 4.13
+// (Treinamento) ja estao gravados nas respostas; seus pesos seguem os blocos
+// homonimos da tabela revisada, sem renumerar respostas historicas.
 
 export type RespostaAuditoria = 'SIM' | 'PARCIAL' | 'NAO' | 'NAO_APLICAVEL';
 
@@ -29,7 +24,7 @@ export type PerguntaAuditoria = { codigo: string; texto: string };
 export type BlocoAuditoria = {
   codigo: string;
   nome: string;
-  peso: number; // peso do bloco em pontos percentuais, como na planilha
+  peso: number; // peso do bloco em pontos percentuais (total = 100)
   perguntas: PerguntaAuditoria[];
 };
 
@@ -37,7 +32,7 @@ export const BLOCOS_AUDITORIA: BlocoAuditoria[] = [
   {
     codigo: '4.1',
     nome: 'Abertura e governança',
-    peso: 5,
+    peso: 3,
     perguntas: [
       {
         codigo: '4.1.1',
@@ -128,7 +123,7 @@ export const BLOCOS_AUDITORIA: BlocoAuditoria[] = [
   {
     codigo: '4.5',
     nome: 'Materiais e logística (recebimento/armazenagem/expedição)',
-    peso: 15,
+    peso: 10,
     perguntas: [
       {
         codigo: '4.5.1',
@@ -208,7 +203,7 @@ export const BLOCOS_AUDITORIA: BlocoAuditoria[] = [
   {
     codigo: '4.8',
     nome: 'Manutenção e confiabilidade dos equipamentos',
-    peso: 10,
+    peso: 7,
     perguntas: [
       {
         codigo: '4.8.1',
@@ -423,8 +418,8 @@ export function calcularAuditoria(
     } as BlocoAuditoriaCalculado;
   });
 
-  // Normalizacao: os pesos da planilha somam 110, entao a nota e dividida pela
-  // soma dos pesos dos blocos avaliados. Tudo "Sim" fecha 100,0.
+  // Os pesos somam 100. Quando um bloco inteiro e N/A, a nota e dividida
+  // apenas pela soma dos pesos avaliados, mantendo a regra de reequilibrio.
   const pesoAvaliado = parciais.reduce(
     (s, b) => s + (b.pontuacao === null ? 0 : b.peso),
     0,

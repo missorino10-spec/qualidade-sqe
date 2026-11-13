@@ -95,8 +95,8 @@ export function calcularAuditoria(
     };
   });
 
-  // Bloco inteiro em N/A sai da conta e os pesos se rebalanceiam sozinhos —
-  // por isso "tudo Sim" da exatamente 100,0 mesmo com os pesos somando 110.
+  // Os blocos somam 100%. Bloco inteiro em N/A sai da conta e os pesos dos
+  // blocos avaliados se rebalanceiam; "tudo Sim" fecha em 100,0.
   const pesoAvaliado = parciais.reduce(
     (s, b) => s + (b.pontuacao === null ? 0 : b.peso),
     0,
@@ -148,7 +148,10 @@ export function ChecklistAuditoria({
       <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: 0 }}>
         Sim = 1,0 · Parcial = 0,5 · Não = 0,0 · N/A sai da conta. A nota do bloco
         é a média das perguntas respondidas; a nota final pondera os blocos pelo
-        peso e reequilibra os pesos quando um bloco inteiro fica em N/A. Regra da
+        peso e reequilibra os pesos quando um bloco inteiro fica em N/A. O peso
+        nominal de cada pergunta é o peso do bloco dividido pelo número de
+        perguntas; os valores exibidos são arredondados a duas casas, mas a
+        conta usa a divisão exata. Regra da
         Qualidade: 90 ou mais aprovado · 80 a 89,99 aprovado condicionalmente ·
         abaixo de 80 reprovado.
       </Typography.Paragraph>
@@ -186,6 +189,15 @@ export function ChecklistAuditoria({
               columns={[
                 { title: 'Nº', dataIndex: 'codigo', width: 70 },
                 { title: 'Pergunta', dataIndex: 'texto' },
+                {
+                  title: 'Peso da pergunta',
+                  width: 112,
+                  align: 'right',
+                  render: () => `${(b.peso / b.perguntas.length).toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}%`,
+                },
                 {
                   title: 'Resposta',
                   width: 300,

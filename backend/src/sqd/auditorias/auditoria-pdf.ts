@@ -402,9 +402,10 @@ export function gerarPdfChecklistAuditoria(
   const blocoPorCodigo = new Map(blocos.map((b: any) => [b.codigo, b]));
 
   const wCodigo = 38;
+  const wPeso = 42;
   const wResposta = 52;
   const wEvidencia = 150;
-  const wPergunta = W - wCodigo - wResposta - wEvidencia;
+  const wPergunta = W - wCodigo - wPeso - wResposta - wEvidencia;
 
   for (const b of BLOCOS_AUDITORIA) {
     const calc: any = blocoPorCodigo.get(b.codigo);
@@ -422,6 +423,7 @@ export function gerarPdfChecklistAuditoria(
       const titulos = [
         { titulo: 'Nº', w: wCodigo },
         { titulo: 'PERGUNTA', w: wPergunta },
+        { titulo: 'PESO', w: wPeso },
         { titulo: 'RESPOSTA', w: wResposta },
         { titulo: 'EVIDÊNCIA / OBSERVAÇÕES', w: wEvidencia },
       ];
@@ -464,6 +466,15 @@ export function gerarPdfChecklistAuditoria(
       const celulas = [
         { w: wCodigo, valor: p.codigo, cor: PRETO, align: 'left' as const },
         { w: wPergunta, valor: p.texto, cor: PRETO, align: 'left' as const },
+        {
+          w: wPeso,
+          valor: `${(b.peso / b.perguntas.length).toLocaleString('pt-BR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}%`,
+          cor: PRETO,
+          align: 'center' as const,
+        },
         {
           w: wResposta,
           valor: LABEL_RESPOSTA[resp?.resposta] ?? '',
@@ -604,13 +615,14 @@ export function gerarPdfChecklistAuditoria(
     .fillColor(CINZA)
     .text(
       'Legenda: Sim = 1,0 · Parcial = 0,5 · Não = 0,0 · N/A = não aplicável (sai da conta). ' +
+        'Os pesos por pergunta são exibidos com duas casas; o cálculo usa a divisão exata. ' +
         'A nota é a média ponderada dos blocos avaliados, normalizada pela soma dos pesos desses blocos. ' +
         'Classificação do bloco: a partir de 90% Satisfatório, a partir de 70% Atenção, abaixo de 70% Crítico.',
       X0,
       t.estado.y + 3,
       { width: W },
     );
-  t.estado.y += 26;
+  t.estado.y += 32;
 
   t.bloco('Conclusão / recomendação da Qualidade', txt(r.conclusao), 40);
   t.bloco('Observações', txt(r.observacoes), 34);

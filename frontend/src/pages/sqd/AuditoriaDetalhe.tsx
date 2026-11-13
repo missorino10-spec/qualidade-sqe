@@ -257,6 +257,11 @@ export default function AuditoriaDetalhe() {
   if (isLoading || !a) return null;
 
   const blocos: BlocoAuditoria[] = a.checklist ?? [];
+  const perguntaPorCodigo = new Map(
+    blocos.flatMap((bloco) =>
+      bloco.perguntas.map((pergunta) => [pergunta.codigo, pergunta.texto] as const),
+    ),
+  );
   const rodadas: any[] = a.rodadas ?? [];
   const recente = rodadas.length ? rodadas[rodadas.length - 1] : null;
 
@@ -656,6 +661,16 @@ export default function AuditoriaDetalhe() {
                     dataSource={(recente.respostas ?? []) as any[]}
                     columns={[
                       { title: 'Nº', dataIndex: 'codigo', width: 70 },
+                      {
+                        title: 'Pergunta',
+                        dataIndex: 'codigo',
+                        width: 380,
+                        render: (codigo: string) => (
+                          <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                            {perguntaPorCodigo.get(codigo) ?? 'Pergunta não encontrada no catálogo'}
+                          </span>
+                        ),
+                      },
                       {
                         title: 'Resposta',
                         dataIndex: 'resposta',
