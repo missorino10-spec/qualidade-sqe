@@ -40,15 +40,19 @@ class RegistroEntradaDto {
   @IsOptional() @IsBoolean() extra?: boolean;
 }
 
-// Na correcao nao entra fornecedorId: trocar o fornecedor mudaria a decisao de
-// inspecao que ja foi tomada na chegada. O ValidationPipe roda com whitelist,
-// entao um fornecedorId enviado por engano e descartado antes do servico.
+// Na correcao geral nao entra fornecedorId: a troca controlada tem rota
+// propria, com permissao do gestor e conciliacao dos dados relacionados.
 class EditarRegistroEntradaDto {
   @IsOptional() @Type(() => Number) @IsInt() itemId?: number;
   @IsOptional() @IsString() dataEntrega?: string;
   @IsOptional() @IsString() notaFiscal?: string;
   @IsOptional() @IsString() po?: string;
   @IsOptional() @Type(() => Number) @IsNumber() qtdTotal?: number;
+}
+
+class CorrigirFornecedorDto {
+  @Type(() => Number) @IsInt() fornecedorId: number;
+  @IsString() motivo: string;
 }
 
 // As mesmas palavras da etiqueta de Situação da tela: quem confere o papel
@@ -187,6 +191,17 @@ export class RegistrosEntradaController {
     @Body() dto: EditarRegistroEntradaDto,
   ) {
     return this.service.atualizarEntrada(id, dto);
+  }
+
+  // Permissao especifica, conferida novamente no banco pelo servico.
+  // @Roles nao serviria: gestor nao e um papel global no sistema.
+  @Patch(':id/fornecedor')
+  corrigirFornecedor(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CorrigirFornecedorDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.corrigirFornecedor(id, dto.fornecedorId, dto.motivo, user);
   }
 
   @Roles('QUALIDADE', 'ADMIN')

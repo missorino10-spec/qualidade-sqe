@@ -1,9 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ModuloSistema, NivelAcesso, Prisma } from '@prisma/client';
+import { AuthUser } from '../../auth/current-user.decorator';
+import { competenciaDe } from '../avaliacao/idf';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RncService } from '../rnc/rnc.service';
 import { TIPO_DESVIO } from '../../comum/tipo-desvio';
@@ -408,11 +412,8 @@ export class InspecoesService {
   // Correcao do que foi digitado na chegada: nota fiscal trocada, PO errada,
   // data ou quantidade equivocada.
   //
-  // O FORNECEDOR NAO SE EDITA. Ele decide a classificacao, a classificacao
-  // decide a periodicidade e a periodicidade ja decidiu, no momento do
-  // registro, se esta entrega seria inspecionada. Trocar o fornecedor depois
-  // reescreveria essa decisao e desencontraria o contador do ciclo. Para
-  // corrigir fornecedor, exclui-se a entrada e lanca-se de novo.
+  // O fornecedor desta rota nao se edita: a troca usa corrigirFornecedor,
+  // com permissao adicional, historico e ajuste dos vinculos e indicadores.
   async atualizarEntrada(id: number, dto: any) {
     const atual = await this.prisma.entregaPortaria.findUnique({
       where: { id },
@@ -439,6 +440,133 @@ export class InspecoesService {
     }
 
     await this.prisma.entregaPortaria.update({ where: { id }, data: dados });
+    return this.entrada(id);
+  }
+
+  // Troca controlada do fornecedor de um recebimento ja registrado. O numero
+  // da inspecao, os formularios, a RNC e os anexos continuam os mesmos.
+  // Atualizar so o cabecalho deixaria PDF, IDF e contadores contraditorios.
+  async corrigirFornecedor(
+    id: number,
+    novoFornecedorId: number,
+    motivo: string,
+    autor: AuthUser,
+  ) {
+    if (!Number.isInteger(novoFornecedorId) || novoFornecedorId <= 0)
+      throw new BadRequestException('Selecione um fornecedor válido.');
+    const justificativa = String(motivo ?? '').trim();
+    if (justificativa.length < 10)
+      throw new BadRequestException('Explique a correção em pelo menos 10 caracteres.');
+
+    await this.prisma.$transaction(async (tx) => {
+      const usuario = await tx.usuario.findUnique({
+        where: { id: autor.id },
+        include: { acessos: { where: { modulo: ModuloSistema.SQE } } },
+      });
+      if (!usuario?.ativo ||
+          (usuario.papel !== 'ADMIN' &&
+            (!usuario.podeCorrigirFornecedorInspecao ||
+              usuario.acessos[0]?.nivel !== NivelAcesso.EDITAR))) {
+        throw new ForbiddenException('Somente o administrador ou o gestor autorizado do SQE pode corrigir o fornecedor.');
+      }
+
+      const entrada = await tx.entregaPortaria.findUnique({
+        where: { id },
+        include: {
+          inspecoesVisual: { select: { id: true, fornecedorId: true, rascunho: true, resultado: true, dataInspecao: true } },
+          inspecoesLote: { select: { id: true, fornecedorId: true, rascunho: true, resultado: true, dataInspecao: true } },
+          rncs: { select: { id: true, fornecedorId: true, numero: true, dataAbertura: true } },
+        },
+      });
+      if (!entrada) throw new NotFoundException('Registro de entrada não encontrado');
+      if (entrada.fornecedorId === novoFornecedorId)
+        throw new BadRequestException('Escolha um fornecedor diferente do atual.');
+      const novo = await tx.fornecedor.findUnique({ where: { id: novoFornecedorId } });
+      const anterior = await tx.fornecedor.findUnique({ where: { id: entrada.fornecedorId } });
+      if (!novo || !anterior) throw new NotFoundException('Fornecedor não encontrado');
+
+      const visualIds = entrada.inspecoesVisual.map((f) => f.id);
+      const loteIds = entrada.inspecoesLote.map((f) => f.id);
+      const filtrosRnc: Prisma.RncWhereInput[] = [{ entregaId: id }];
+      if (visualIds.length) filtrosRnc.push({ inspecaoVisualId: { in: visualIds } });
+      if (loteIds.length) filtrosRnc.push({ inspecaoLoteId: { in: loteIds } });
+      const rncs = await tx.rnc.findMany({ where: { OR: filtrosRnc }, select: {
+        id: true, fornecedorId: true, numero: true, dataAbertura: true,
+      } });
+      if ([...entrada.inspecoesVisual, ...entrada.inspecoesLote, ...rncs]
+          .some((v) => v.fornecedorId !== anterior.id)) {
+        throw new ConflictException('Esta inspeção possui vínculos com fornecedores diferentes. Revise antes de corrigir.');
+      }
+
+      // Competencias fechadas sao historicas e nao podem ser recalculadas
+      // silenciosamente. O gestor deve reabri-las antes da correcao.
+      const datas = [
+        ...entrada.inspecoesVisual.filter((v) => !v.rascunho).map((v) => v.dataInspecao),
+        ...entrada.inspecoesLote.filter((v) => !v.rascunho).map((v) => v.dataInspecao),
+        ...rncs.map((r) => r.dataAbertura),
+      ];
+      const competencias = [...new Map(datas.map((d) => {
+        const c = competenciaDe(d);
+        return [`${c.ano}-${c.mes}`, c];
+      })).values()];
+      if (competencias.length) {
+        const fechada = await tx.avaliacaoFornecedor.findFirst({ where: {
+          fornecedorId: { in: [anterior.id, novo.id] }, fechada: true,
+          OR: competencias.map((c) => ({ ano: c.ano, mes: c.mes })),
+        } });
+        if (fechada) throw new ConflictException(
+          `A avaliação ${fechada.mes}/${fechada.ano} já está fechada. Reabra essa competência antes de corrigir o fornecedor.`,
+        );
+      }
+
+      const lancados = [...entrada.inspecoesVisual, ...entrada.inspecoesLote]
+        .filter((f) => !f.rascunho);
+      const entregas = entrada.numeroEntregaAcumulado != null || lancados.length > 0 ? 1 : 0;
+      const inspecoes = lancados.length ? 1 : 0;
+      const reprovas = lancados.some((f) => f.resultado === 'REPROVADO') ? 1 : 0;
+      if (anterior.totalEntregas < entregas || anterior.totalInspecoes < inspecoes ||
+          anterior.lotesInspecionados < inspecoes || anterior.lotesReprovados < reprovas)
+        throw new ConflictException('Os contadores do fornecedor anterior estão inconsistentes. Revise antes da correção.');
+
+      await tx.entregaPortaria.update({ where: { id }, data: { fornecedorId: novo.id } });
+      await tx.inspecaoVisual.updateMany({ where: { entregaId: id }, data: { fornecedorId: novo.id } });
+      await tx.inspecaoLote.updateMany({ where: { entregaId: id }, data: { fornecedorId: novo.id } });
+      await tx.rnc.updateMany({ where: { id: { in: rncs.map((r) => r.id) } }, data: { fornecedorId: novo.id } });
+
+      for (const [fornecedor, sinal] of [[anterior, -1], [novo, 1]] as const) {
+        await tx.fornecedor.update({ where: { id: fornecedor.id }, data: {
+          totalEntregas: { increment: sinal * entregas },
+          totalInspecoes: { increment: sinal * inspecoes },
+          lotesInspecionados: { increment: sinal * inspecoes },
+          lotesReprovados: { increment: sinal * reprovas },
+        } });
+      }
+
+      // O ciclo futuro se reconstroi a partir das chegadas e inspecoes que
+      // continuam gravadas, sem reclassificar as decisoes historicas.
+      for (const fornecedorId of [anterior.id, novo.id]) {
+        const historico = await tx.entregaPortaria.findMany({
+          where: { fornecedorId }, orderBy: { id: 'asc' },
+          include: {
+            inspecoesVisual: { select: { rascunho: true } },
+            inspecoesLote: { select: { rascunho: true } },
+          },
+        });
+        let contador = 0;
+        for (const e of historico) {
+          if (e.numeroEntregaAcumulado != null) contador++;
+          if ((e.passivelInspecao && !e.inspecaoExtra && e.numeroEntregaAcumulado != null) ||
+              [...e.inspecoesVisual, ...e.inspecoesLote].some((f) => !f.rascunho))
+            contador = 0;
+        }
+        await tx.fornecedor.update({ where: { id: fornecedorId }, data: { contadorEntregas: contador } });
+      }
+      await tx.historicoStatus.create({ data: {
+        entidadeTipo: 'INSPECAO', entidadeId: id,
+        statusAnterior: anterior.nome, statusNovo: novo.nome,
+        comentario: justificativa, usuarioId: autor.id,
+      } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
     return this.entrada(id);
   }
 

@@ -47,10 +47,62 @@ export async function baixarBlobUrl(url: string): Promise<string> {
   return URL.createObjectURL(resp.data);
 }
 
-// Abre o PDF (via blob) em nova aba, contornando o 401.
+// O visualizador nativo atribui ao blob um UUID: ao salvar pelo seu botão, o
+// PDF perde o número. A página de prévia oferece um download com o nome vindo
+// do Content-Disposition do documento gerado pela API.
+function nomeDeArquivo(disposicao: string, padrao: string): string {
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposicao)?.[1];
+  const simples = /filename\s*=\s*"?([^";]+)"?/i.exec(disposicao)?.[1];
+  let nome = padrao;
+  try { nome = utf8 ? decodeURIComponent(utf8) : (simples ?? padrao); }
+  catch { nome = simples ?? padrao; }
+  return nome.split(/[\\/]/).pop()?.replace(/[\r\n]/g, '').trim() || padrao;
+}
+
 export async function abrirPdfEmNovaAba(url: string): Promise<void> {
-  const objectUrl = await baixarBlobUrl(url);
-  window.open(objectUrl, '_blank');
+  // A aba abre antes da requisição para não esbarrar no bloqueador de popups.
+  const aba = window.open('', '_blank');
+  try {
+    const resp = await api.get(url, { responseType: 'blob' });
+    const parte = url.split('?')[0].split('/').filter(Boolean).slice(-2).join('-');
+    const padrao = `${parte || 'documento'}.pdf`;
+    const nome = nomeDeArquivo(String(resp.headers['content-disposition'] ?? ''), padrao);
+    const tipo = resp.data.type || 'application/pdf';
+    const objeto = new File([resp.data], nome, { type: tipo });
+    const objectUrl = URL.createObjectURL(objeto);
+    if (!aba) {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = nome;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      return;
+    }
+
+    aba.document.title = nome;
+    const estilo = aba.document.createElement('style');
+    estilo.textContent = 'html,body{margin:0;height:100%;font-family:Arial,sans-serif}header{height:52px;display:flex;align-items:center;gap:16px;padding:0 18px;background:#263647;color:white}header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header a{color:white;background:#d06520;border-radius:5px;padding:8px 14px;text-decoration:none;font-weight:bold}iframe{border:0;width:100%;height:calc(100% - 52px)}';
+    aba.document.head.appendChild(estilo);
+    const header = aba.document.createElement('header');
+    const titulo = aba.document.createElement('span');
+    titulo.textContent = nome;
+    const link = aba.document.createElement('a');
+    link.href = objectUrl;
+    link.download = nome;
+    link.textContent = 'Baixar com este nome';
+    header.append(titulo, link);
+    const iframe = aba.document.createElement('iframe');
+    iframe.title = nome;
+    iframe.src = tipo.includes('pdf') ? `${objectUrl}#toolbar=0` : objectUrl;
+    aba.document.body.append(header, iframe);
+    aba.addEventListener('pagehide', () => URL.revokeObjectURL(objectUrl), { once: true });
+  } catch (e) {
+    aba?.close();
+    message.error('Não foi possível abrir o PDF.');
+    throw e;
+  }
 }
 
 // Planilha nao abre em aba: tem que baixar. O nome do arquivo vem do servidor
@@ -58,7 +110,7 @@ export async function abrirPdfEmNovaAba(url: string): Promise<void> {
 export async function baixarArquivo(url: string, nomePadrao: string) {
   const resp = await api.get(url, { responseType: 'blob' });
   const disposicao = String(resp.headers['content-disposition'] ?? '');
-  const nome = /filename="?([^";]+)"?/.exec(disposicao)?.[1] ?? nomePadrao;
+  const nome = nomeDeArquivo(disposicao, nomePadrao);
   const objectUrl = URL.createObjectURL(resp.data);
   const link = document.createElement('a');
   link.href = objectUrl;

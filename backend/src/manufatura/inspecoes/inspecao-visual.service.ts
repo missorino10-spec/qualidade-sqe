@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -13,8 +14,8 @@ import { proximoSequencial } from '../../comum/numeracao';
 // mesmo cabecalho do formulario dimensional.
 //
 // Nao mexe nos contadores da maquina (setupsRealizados / producoesRealizadas /
-// inspecoesReprovadas): esses indicadores medem a inspecao dimensional, que e
-// quem tem resultado de aprovacao. O visual e um registro descritivo.
+// inspecoesReprovadas): esses indicadores medem a inspecao dimensional. O
+// resultado visual fica no seu proprio documento e nao altera esses totais.
 
 const includeVisual = {
   maquina: { select: { id: true, codigo: true, nome: true, area: true } },
@@ -61,6 +62,8 @@ export class InspecaoVisualManufaturaService {
   // O retry existe porque dois inspetores podem salvar ao mesmo tempo e cair
   // no mesmo sequencial; sem ele, um deles perderia o formulario preenchido.
   async criar(tipo: 'SETUP' | 'PRODUCAO', dto: any, usuarioId: number) {
+    if (dto.rascunho !== true && !dto.resultado)
+      throw new BadRequestException('Selecione Aprovado ou Reprovado antes de lançar.');
     const maquina = await this.prisma.maquina.findUnique({
       where: { id: dto.maquinaId },
     });
@@ -103,6 +106,7 @@ export class InspecaoVisualManufaturaService {
             qtdInspecionada: dto.qtdInspecionada ?? null,
             qtdTotal: dto.qtdTotal ?? null,
             observacoes: dto.observacoes ?? null,
+            resultado: dto.resultado ?? null,
             // Salva pela metade, para terminar depois. O numero ja e consumido
             // aqui; o que muda e que a listagem marca RASCUNHO e o documento
             // ainda nao vale como inspecao feita.
@@ -130,6 +134,10 @@ export class InspecaoVisualManufaturaService {
   // inspecao, nao um conserto.
   async corrigir(id: number, dto: any, usuarioId: number) {
     const atual = await this.detalhe(id);
+    const rascunho = atual.rascunho && dto.rascunho === true;
+    const resultado = dto.resultado ?? atual.resultado;
+    if (!rascunho && !resultado)
+      throw new BadRequestException('Selecione Aprovado ou Reprovado antes de lançar.');
     const data = dto.dataInspecao
       ? new Date(dto.dataInspecao)
       : atual.dataInspecao;
@@ -151,9 +159,10 @@ export class InspecaoVisualManufaturaService {
         qtdInspecionada: dto.qtdInspecionada ?? null,
         qtdTotal: dto.qtdTotal ?? null,
         observacoes: dto.observacoes ?? null,
+        resultado,
         // Rascunho que continua rascunho segue pela metade. Salvo sem a marca,
         // e um LANCAMENTO: o documento passa a valer agora.
-        rascunho: atual.rascunho && dto.rascunho === true,
+        rascunho,
         // Quem corrigiu passa a assinar: e ele que responde pelo que esta
         // escrito no documento agora.
         inspetorId: usuarioId,

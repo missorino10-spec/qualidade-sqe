@@ -31,6 +31,7 @@ import {
 export const MODULO_DA_ENTIDADE: Record<string, ModuloSistema> = {
   // SQE
   RNC: ModuloSistema.SQE,
+  INSPECAO: ModuloSistema.SQE,
   [DESVIO.rnc]: ModuloSistema.SQE,
   [EVID.sqeVisual]: ModuloSistema.SQE,
   [EVID.sqeDimensional]: ModuloSistema.SQE,

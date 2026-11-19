@@ -21,6 +21,7 @@ const selectSemSenha = {
   email: true,
   papel: true,
   ativo: true,
+  podeCorrigirFornecedorInspecao: true,
   matricula: true,
   cargo: true,
   setor: true,
@@ -47,6 +48,7 @@ export interface DadosFicha {
   email?: string;
   papel?: 'QUALIDADE' | 'PRODUCAO' | 'ADMIN';
   ativo?: boolean;
+  podeCorrigirFornecedorInspecao?: boolean;
   matricula?: string | null;
   cargo?: string | null;
   setor?: string | null;
@@ -96,6 +98,7 @@ export class UsuariosService {
         email,
         senhaHash: await bcrypt.hash(senha, 10),
         papel: data.papel ?? 'QUALIDADE',
+        podeCorrigirFornecedorInspecao: data.podeCorrigirFornecedorInspecao ?? false,
         precisaTrocarSenha: true,
         matricula: data.matricula ?? null,
         cargo: data.cargo ?? null,
@@ -122,6 +125,7 @@ export class UsuariosService {
         email: data.email?.trim().toLowerCase(),
         papel: data.papel,
         ativo: data.ativo,
+        podeCorrigirFornecedorInspecao: data.podeCorrigirFornecedorInspecao,
         matricula: data.matricula,
         cargo: data.cargo,
         setor: data.setor,

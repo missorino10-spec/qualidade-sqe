@@ -83,6 +83,7 @@ export default function InspecaoVisualDetalhe() {
       qtdInspecionada: data.qtdInspecionada ?? undefined,
       qtdTotal: data.qtdTotal ?? undefined,
       observacoes: data.observacoes ?? undefined,
+      resultado: data.resultado ?? undefined,
     });
     setFotos([]);
     setOpen(true);
@@ -190,6 +191,9 @@ export default function InspecaoVisualDetalhe() {
               {data.tipo === 'SETUP' ? 'Setup' : 'Produção'}
             </Tag>
             {data.rascunho && <Tag color={TAG.pendencia}>Rascunho</Tag>}
+            {!data.rascunho && <Tag color={data.resultado === 'REPROVADO' ? TAG.critico : data.resultado === 'APROVADO' ? TAG.sucesso : TAG.neutro}>
+              {data.resultado === 'REPROVADO' ? 'Reprovado' : data.resultado === 'APROVADO' ? 'Aprovado' : 'Não informado'}
+            </Tag>}
           </>
         }
         acoes={
@@ -255,6 +259,9 @@ export default function InspecaoVisualDetalhe() {
           </Descriptions.Item>
           <Descriptions.Item label="Semana">
             {data.semana ?? '-'}
+          </Descriptions.Item>
+          <Descriptions.Item label="Resultado da inspeção visual">
+            {data.rascunho ? 'Rascunho' : data.resultado === 'REPROVADO' ? 'Reprovado' : data.resultado === 'APROVADO' ? 'Aprovado' : 'Não informado'}
           </Descriptions.Item>
           <Descriptions.Item label="Origem" span={2}>
             {labelOrigem(data.origem, data.origemOutros)}

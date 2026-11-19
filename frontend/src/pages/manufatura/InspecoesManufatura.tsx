@@ -432,16 +432,18 @@ export default function InspecoesManufatura({
                       render: (_: any, r: any) =>
                         nomeCurto(r.inspetor?.nome) || '-',
                     },
-                    // A visual nao tem resultado, entao a unica situacao que
-                    // interessa na lista e se o documento ja foi lancado.
                     {
                       title: 'Situação',
                       width: 120,
                       render: (_: any, r: any) =>
                         r.rascunho ? (
                           <Tag color="orange">Rascunho</Tag>
+                        ) : r.resultado === 'REPROVADO' ? (
+                          <Tag color="red">Reprovada</Tag>
+                        ) : r.resultado === 'APROVADO' ? (
+                          <Tag color="green">Aprovada</Tag>
                         ) : (
-                          <Tag color="green">Lançada</Tag>
+                          <Tag>Não informado</Tag>
                         ),
                     },
                     ...colunaAcoes('inspecoes-visuais'),

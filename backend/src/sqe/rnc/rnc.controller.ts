@@ -310,7 +310,7 @@ export class RncController {
     );
     const fotos = baixadas.filter((b): b is Buffer => b !== null);
 
-    const nomeArquivo = `RNC-${rnc.numero.replace('/', '-')}.pdf`;
+    const nomeArquivo = `${rnc.numero.replace('/', '-')}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',

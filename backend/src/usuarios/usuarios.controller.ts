@@ -52,6 +52,7 @@ class CreateUsuarioDto extends FichaDto {
   @IsString() nome: string;
   @IsEmail() email: string;
   @IsOptional() @IsIn(['QUALIDADE', 'PRODUCAO', 'ADMIN']) papel?: any;
+  @IsOptional() @IsBoolean() podeCorrigirFornecedorInspecao?: boolean;
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
@@ -64,6 +65,7 @@ class UpdateUsuarioDto extends FichaDto {
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsIn(['QUALIDADE', 'PRODUCAO', 'ADMIN']) papel?: any;
   @IsOptional() @IsBoolean() ativo?: boolean;
+  @IsOptional() @IsBoolean() podeCorrigirFornecedorInspecao?: boolean;
 }
 
 class AcessosDto {

@@ -1,4 +1,4 @@
-import { Col, Divider, Form, Input, InputNumber, Row, Select } from 'antd';
+import { Col, Divider, Form, Input, InputNumber, Radio, Row, Select } from 'antd';
 import { ORIGENS_INSPECAO } from '../../inspecao';
 import { UploadFotosEvidencia } from '../../components/FotosEvidencia';
 import { CamposItem } from '../../components/CamposItem';
@@ -6,8 +6,7 @@ import AssinaturaDoLogin from '../../components/AssinaturaDoLogin';
 
 // INSPECAO VISUAL DA MANUFATURA - documento proprio, sem cotas.
 // O cabecalho e o mesmo do relatorio dimensional (011.06); o que muda e o
-// corpo: um campo aberto para o inspetor descrever o que observou e as fotos
-// da evidencia daquele momento.
+// corpo: campo do que foi observado, resultado e fotos da evidencia.
 
 export function CamposVisual({
   form,
@@ -111,6 +110,17 @@ export function CamposVisual({
           rows={5}
           placeholder="Descreva a inspeção visual (acabamento, solda, pintura, rebarba...)"
         />
+      </Form.Item>
+
+      <Form.Item
+        name="resultado"
+        label="Resultado da inspeção visual"
+        rules={[{ required: true, message: 'Selecione Aprovado ou Reprovado.' }]}
+      >
+        <Radio.Group optionType="button" buttonStyle="solid">
+          <Radio.Button value="APROVADO">Aprovado</Radio.Button>
+          <Radio.Button value="REPROVADO">Reprovado</Radio.Button>
+        </Radio.Group>
       </Form.Item>
 
       {/* Foto e opcional: ate 4, o mesmo limite dos demais formularios. */}

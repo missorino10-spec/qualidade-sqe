@@ -552,7 +552,9 @@ export default function Inspecoes() {
     qc.invalidateQueries({ queryKey: ['kpis-sqe'] });
     qc.invalidateQueries({ queryKey: ['avaliacao-fornecedores'] });
     qc.invalidateQueries({ queryKey: ['avaliacao-consolidado'] });
+    qc.invalidateQueries({ queryKey: ['avaliacao-historico'] });
     qc.invalidateQueries({ queryKey: ['evolucao-fornecedores'] });
+    qc.invalidateQueries({ queryKey: ['historico-classificacao'] });
   }
 
   // Cadastro pontual do fornecedor que nao esta na base (ex: importacao).

@@ -47,6 +47,9 @@ model Usuario {
   // Senha provisoria entregue pelo admin: no primeiro acesso o sistema abre a
   // troca de senha antes de deixar entrar.
   precisaTrocarSenha Boolean @default(false)
+  // Concedido pelo administrador ao gestor do SQE para corrigir fornecedor
+  // de uma entrada/inspecao ja registrada. Nao se confunde com editar SQE.
+  podeCorrigirFornecedorInspecao Boolean @default(false)
 
   acessos AcessoModulo[]
 
@@ -851,8 +854,8 @@ model RelatorioDimensional {
 // Antes o visual era um campo opcional dentro do RelatorioDimensional; virou
 // registro proprio porque a inspecao visual acontece sozinha, sem medicao.
 //
-// Nao tem cotas nem tentativas: e um registro do que o inspetor observou
-// naquele momento, com o mesmo cabecalho do formulario dimensional. As fotos
+// Nao tem cotas nem tentativas: e o registro do que o inspetor observou e
+// seu resultado, com o mesmo cabecalho do formulario dimensional. As fotos
 // vao na tabela polimorfica Anexo (EVID.manufaturaVisualInspecao).
 model InspecaoVisualManufatura {
   id         Int                    @id @default(autoincrement())
@@ -882,6 +885,8 @@ model InspecaoVisualManufatura {
 
   // Campo aberto: o inspetor descreve o que observou.
   observacoes String?
+  // Nulo nos documentos legados: nao inventar aprovacao para inspecoes antigas.
+  resultado ResultadoInspecao?
 
   elaboradoPor    String?
   inspecionadoPor String?

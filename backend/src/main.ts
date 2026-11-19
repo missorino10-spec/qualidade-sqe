@@ -39,6 +39,7 @@ async function bootstrap() {
   app.enableCors({
     origin: origens.length ? origens : true,
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Validacao automatica dos DTOs

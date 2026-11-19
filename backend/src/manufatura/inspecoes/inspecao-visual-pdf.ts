@@ -295,6 +295,16 @@ export function gerarPdfInspecaoVisual(
   faixa('INSPEÇÃO VISUAL');
   bloco('O que foi observado', txt(insp.observacoes), 120);
 
+  y += 6;
+  faixa('RESULTADO DA INSPEÇÃO VISUAL');
+  linha([
+    { w: W / 2, label: 'APROVADO', valor: insp.resultado === 'APROVADO' ? 'X' : '-', negrito: true },
+    { w: W / 2, label: 'REPROVADO', valor: insp.resultado === 'REPROVADO' ? 'X' : '-', negrito: true },
+  ]);
+  if (!insp.resultado) {
+    linha([{ w: W, label: 'DOCUMENTO ANTERIOR À AVALIAÇÃO', valor: 'Resultado não informado' }]);
+  }
+
   // Evidencia fotografica e opcional: o bloco so vai para o papel quando o
   // inspetor subiu foto.
   if (fotos.length) {

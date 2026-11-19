@@ -1,20 +1,28 @@
+import { useState } from 'react';
 import {
   Button,
   Card,
   Col,
   Descriptions,
   Empty,
+  Form,
+  Input,
+  Modal,
   Row,
+  Select,
   Space,
   Spin,
   Tag,
   Typography,
+  message,
 } from 'antd';
-import { FileTextOutlined, FilePdfOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
+import { FileTextOutlined, FilePdfOutlined, EditOutlined } from '@ant-design/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, abrirPdfEmNovaAba } from '../api';
+import { useAuth } from '../auth';
+import { useFornecedores, opcoesFornecedor } from '../hooks';
 import { CotasPorDesenho } from '../components/TabelaCotas';
 import { FotosEvidenciaSalvas } from '../components/FotosEvidencia';
 import NomeAssinatura from '../components/NomeAssinatura';
@@ -156,6 +164,14 @@ function Formulario({
 export default function InspecaoDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { usuario, podeEditar } = useAuth();
+  const { data: fornecedores } = useFornecedores();
+  const [formFornecedor] = Form.useForm();
+  const [corrigindoFornecedor, setCorrigindoFornecedor] = useState(false);
+  const [salvandoFornecedor, setSalvandoFornecedor] = useState(false);
+  const autorizadoFornecedor = podeEditar('SQE') &&
+    (usuario?.papel === 'ADMIN' || usuario?.podeCorrigirFornecedorInspecao);
 
   const { data, isLoading } = useQuery<any>({
     queryKey: ['inspecao', id],
@@ -171,6 +187,35 @@ export default function InspecaoDetalhe() {
     );
 
   const semFormularios = !data.visual && !data.lote;
+
+  async function salvarFornecedor() {
+    const valores = await formFornecedor.validateFields();
+    setSalvandoFornecedor(true);
+    try {
+      await api.patch(`/registros-entrada/${id}/fornecedor`, valores);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['inspecao', id] }),
+        qc.invalidateQueries({ queryKey: ['inspecoes'] }),
+        qc.invalidateQueries({ queryKey: ['registros-entrada'] }),
+        qc.invalidateQueries({ queryKey: ['registro-entrada'] }),
+        qc.invalidateQueries({ queryKey: ['rnc'] }),
+        qc.invalidateQueries({ queryKey: ['fornecedores'] }),
+        qc.invalidateQueries({ queryKey: ['avaliar'] }),
+        qc.invalidateQueries({ queryKey: ['kpis-sqe'] }),
+        qc.invalidateQueries({ queryKey: ['avaliacao-fornecedores'] }),
+        qc.invalidateQueries({ queryKey: ['avaliacao-consolidado'] }),
+        qc.invalidateQueries({ queryKey: ['avaliacao-historico'] }),
+        qc.invalidateQueries({ queryKey: ['evolucao-fornecedores'] }),
+        qc.invalidateQueries({ queryKey: ['historico-classificacao'] }),
+      ]);
+      setCorrigindoFornecedor(false);
+      message.success('Fornecedor da inspeção corrigido. A alteração foi registrada no histórico.');
+    } catch (e: any) {
+      message.error(e?.response?.data?.message ?? 'Não foi possível corrigir o fornecedor.');
+    } finally {
+      setSalvandoFornecedor(false);
+    }
+  }
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -211,9 +256,19 @@ export default function InspecaoDetalhe() {
           </Descriptions.Item>
           <Descriptions.Item label="Ano">{data.ano ?? '-'}</Descriptions.Item>
           <Descriptions.Item label="Fornecedor" span={2}>
-            {data.fornecedor
-              ? `${data.fornecedor.codigo} — ${data.fornecedor.nome}`
-              : '-'}
+            <Space wrap>
+              {data.fornecedor
+                ? `${data.fornecedor.codigo} — ${data.fornecedor.nome}`
+                : '-'}
+              {autorizadoFornecedor && (
+                <Button size="small" icon={<EditOutlined />} onClick={() => {
+                  formFornecedor.resetFields();
+                  setCorrigindoFornecedor(true);
+                }}>
+                  Corrigir fornecedor
+                </Button>
+              )}
+            </Space>
           </Descriptions.Item>
           <Descriptions.Item label="Inspetor">
             <NomeAssinatura nome={data.inspetor?.nome} />
@@ -251,6 +306,28 @@ export default function InspecaoDetalhe() {
           </Descriptions.Item>
         </Descriptions>
       </Card>
+
+      <Modal
+        title={`Corrigir fornecedor da inspeção ${data.numeroInspecao ?? ''}`}
+        open={corrigindoFornecedor}
+        onCancel={() => setCorrigindoFornecedor(false)}
+        onOk={salvarFornecedor}
+        okText="Confirmar correção"
+        confirmLoading={salvandoFornecedor}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary">
+          A correção atualiza o recebimento, os formulários e as RNCs vinculadas. A avaliação mensal aberta é recalculada para os dois fornecedores ao consultar a tela. A justificativa fica no histórico. Se a competência estiver fechada, a troca é bloqueada até sua reabertura.
+        </Typography.Paragraph>
+        <Form form={formFornecedor} layout="vertical">
+          <Form.Item name="fornecedorId" label="Fornecedor correto" rules={[{ required: true, message: 'Selecione o fornecedor correto.' }]}>
+            <Select showSearch optionFilterProp="label" options={opcoesFornecedor(fornecedores)} placeholder="Selecione o fornecedor" />
+          </Form.Item>
+          <Form.Item name="motivo" label="Motivo da correção" rules={[{ required: true, min: 10, message: 'Informe ao menos 10 caracteres.' }]}>
+            <Input.TextArea rows={3} maxLength={500} showCount />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       {semFormularios && (
         <Card>

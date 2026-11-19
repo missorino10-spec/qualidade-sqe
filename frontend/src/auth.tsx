@@ -8,6 +8,7 @@ export interface Usuario {
   nome: string;
   email: string;
   papel: 'QUALIDADE' | 'PRODUCAO' | 'ADMIN';
+  podeCorrigirFornecedorInspecao?: boolean;
   precisaTrocarSenha?: boolean;
   acessos?: Acesso[];
 }

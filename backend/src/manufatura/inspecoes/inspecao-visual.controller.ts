@@ -59,6 +59,7 @@ class CamposVisualDto {
   @IsOptional() @IsNumber() qtdInspecionada?: number;
   @IsOptional() @IsNumber() qtdTotal?: number;
   @IsOptional() @IsString() observacoes?: string;
+  @IsOptional() @IsIn(['APROVADO', 'REPROVADO']) resultado?: 'APROVADO' | 'REPROVADO';
   // Salvar sem terminar. O numero ja e consumido, mas o documento so vale como
   // inspecao feita depois de lancado. PATCH sem esta marca LANCA o rascunho.
   @IsOptional() @IsBoolean() rascunho?: boolean;
@@ -156,7 +157,9 @@ export class InspecaoVisualManufaturaController {
           {
             titulo: 'Situação',
             peso: 56,
-            valor: (i: any) => (i.rascunho ? 'Rascunho' : 'Lançada'),
+            valor: (i: any) => i.rascunho ? 'Rascunho' :
+              i.resultado === 'APROVADO' ? 'Aprovada' :
+              i.resultado === 'REPROVADO' ? 'Reprovada' : 'Não informado',
           },
         ],
         linhas: inspecoes,

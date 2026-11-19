@@ -50,6 +50,7 @@ interface Colaborador {
   email: string;
   papel: 'QUALIDADE' | 'PRODUCAO' | 'ADMIN';
   ativo: boolean;
+  podeCorrigirFornecedorInspecao?: boolean;
   matricula?: string | null;
   cargo?: string | null;
   setor?: string | null;
@@ -109,6 +110,7 @@ export default function Colaboradores() {
         ? dayjs(registro.dataAdmissao)
         : undefined,
       admin: registro ? registro.papel === 'ADMIN' : false,
+      podeCorrigirFornecedorInspecao: registro?.podeCorrigirFornecedorInspecao ?? false,
       ativo: registro ? registro.ativo : true,
     });
     setOpen(true);
@@ -126,7 +128,10 @@ export default function Colaboradores() {
         dataAdmissao: v.dataAdmissao
           ? dayjs(v.dataAdmissao).format('YYYY-MM-DD')
           : null,
-        papel: v.admin ? 'ADMIN' : 'QUALIDADE',
+        papel: v.admin
+          ? 'ADMIN'
+          : editando?.papel === 'PRODUCAO' ? 'PRODUCAO' : 'QUALIDADE',
+        podeCorrigirFornecedorInspecao: !!v.podeCorrigirFornecedorInspecao,
       };
       const lista = paraLista(acessos);
       if (editando) {
@@ -337,6 +342,16 @@ export default function Colaboradores() {
             </Col>
             <Col xs={24} sm={6}>
               <Form.Item name="admin" label="Administrador" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={18}>
+              <Form.Item
+                name="podeCorrigirFornecedorInspecao"
+                label="Gestor SQE: corrigir fornecedor de inspeção"
+                valuePropName="checked"
+                extra="Permite corrigir o fornecedor de uma inspeção já registrada. Também exige acesso para editar SQE."
+              >
                 <Switch />
               </Form.Item>
             </Col>

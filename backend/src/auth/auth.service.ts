@@ -81,6 +81,7 @@ export class AuthService {
       nome: usuario.nome,
       email: usuario.email,
       papel: usuario.papel,
+      podeCorrigirFornecedorInspecao: usuario.podeCorrigirFornecedorInspecao,
       precisaTrocarSenha: usuario.precisaTrocarSenha,
       acessos: usuario.acessos ?? [],
     };
