@@ -51,7 +51,7 @@ async function main() {
   assert.deepEqual(
     [depois.get(2).lotesInspecionados, depois.get(2).lotesReprovados,
       depois.get(2).rncsConsideradas, depois.get(2).notaC1Auto],
-    [2, 1, 1, 0],
+    [2, 1, 1, 2],
   );
   assert.equal(depois.get(2).notaC3Auto, 6);
   console.log('OK: avaliacao mensal aberta recalcula os dois fornecedores, incluindo a RNC.');

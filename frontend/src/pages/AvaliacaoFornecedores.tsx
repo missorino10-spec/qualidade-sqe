@@ -33,6 +33,8 @@ import { dataBR, numeroBR } from '../formatos';
 import { ACAO_CLASSE } from '../fornecedor';
 import { useAuth } from '../auth';
 
+const FAIXAS_C1 = '≥ 90%: 10 · 80% a < 90%: 8 · 70% a < 80%: 6 · 60% a < 70%: 4 · 50% a < 60%: 2 · < 50%: 0';
+
 const MESES = [
   'Janeiro',
   'Fevereiro',
@@ -447,7 +449,7 @@ export default function AvaliacaoFornecedores() {
                 r.lotesInspecionados ? `${numeroBR(v, 1)}%` : '—',
             },
             {
-              title: 'C1 (50%)',
+              title: <Tooltip title={FAIXAS_C1}>C1 (50%)</Tooltip>,
               width: 95,
               align: 'center',
               render: (_: any, r: any) => (
@@ -801,7 +803,7 @@ export default function AvaliacaoFornecedores() {
                 r.lotesInspecionados ? `${numeroBR(v, 1)}%` : '—',
             },
             {
-              title: 'C1 (50%)',
+              title: <Tooltip title={FAIXAS_C1}>C1 (50%)</Tooltip>,
               width: 95,
               align: 'center',
               render: (_: any, r: any) => (

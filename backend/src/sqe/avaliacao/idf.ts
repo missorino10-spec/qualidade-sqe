@@ -5,7 +5,7 @@
 //
 //   IDF = C1 x 50% + C2 x 30% + C3 x 20%
 //
-//   C1  % de conformidade do recebimento   >=98:10  95:8  90:6  85:4  80:2  <80:0
+//   C1  % de conformidade do recebimento   >=90:10  80:8  70:6  60:4  50:2  <50:0
 //   C2  horas para responder a RNC         <=72:10  120:8 168:6 216:4 264:2 >264:0
 //   C3  nivel do plano de acao da RNC      EXCELENTE:10  SATISFATORIO:6  RUIM:0
 //
@@ -69,11 +69,11 @@ export function hojeComoDataPura(): Date {
 // devolve null e a competencia inteira fica de fora das medias.
 export function notaConformidade(pct: number | null): number | null {
   if (pct === null) return null;
-  if (pct >= 98) return 10;
-  if (pct >= 95) return 8;
-  if (pct >= 90) return 6;
-  if (pct >= 85) return 4;
-  if (pct >= 80) return 2;
+  if (pct >= 90) return 10;
+  if (pct >= 80) return 8;
+  if (pct >= 70) return 6;
+  if (pct >= 60) return 4;
+  if (pct >= 50) return 2;
   return 0;
 }
 
